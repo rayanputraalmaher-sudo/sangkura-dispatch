@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Driver — Go Exspress Sangkura</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body class="pb-12">
+  <header class="navy-grad text-white px-4 pt-4 pb-10">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <img src="assets/img/logo-192.png" alt="Logo" class="w-10 h-10 rounded-full bg-white p-0.5" />
+        <div>
+          <h1 class="font-extrabold text-base leading-tight">Portal Driver</h1>
+          <p class="text-[11px] text-white/75">Go Exspress Sangkura · Antrean FIFO</p>
+        </div>
+      </div>
+      <select id="drv-select" class="bg-white/15 text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/25 outline-none"></select>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 -mt-6 space-y-4">
+    <!-- Driver Status & Balance Card -->
+    <div class="bg-white rounded-[24px] shadow-card p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-[11px] text-slate-500 font-semibold">Saldo Dompet Driver</p>
+          <p id="d-balance" class="text-2xl font-extrabold text-[#0D254F]">Rp 0</p>
+          <p id="d-min-note" class="text-[10.5px] text-slate-400">Minimal saldo terima order: Rp 20.000</p>
+        </div>
+        <button type="button" id="btn-toggle-online" class="px-5 py-3 rounded-full font-extrabold text-xs text-white bg-slate-400 shadow transition">OFFLINE</button>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 flex items-center justify-between text-xs">
+        <span class="text-slate-600">Urutan Antrean FIFO Anda:</span>
+        <strong id="d-queue-pos" class="text-[#0D254F]">–</strong>
+      </div>
+    </div>
+
+    <!-- Ringing Incoming Order Offer -->
+    <div id="offer-card" class="hidden bg-white rounded-[24px] p-5 space-y-3 border-2 border-[#F06A14] pulse-offer">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full orange-grad text-white text-[11px] font-extrabold">TAWARAN ORDER MASUK!</span>
+        <span id="offer-timer" class="text-base font-extrabold text-red-600">25 dtk</span>
+      </div>
+      <div id="offer-body" class="text-xs space-y-1.5 text-slate-700"></div>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button type="button" id="btn-pass" class="py-3 rounded-full border-2 border-slate-300 text-slate-700 font-extrabold text-xs hover:bg-slate-100">LEWATI</button>
+        <button type="button" id="btn-accept" class="py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-lg">TERIMA (PICK UP)</button>
+      </div>
+    </div>
+
+    <!-- Active Accepted Order -->
+    <div id="d-active-order" class="hidden bg-white rounded-[24px] shadow-card p-5 space-y-3 border border-emerald-200"></div>
+
+    <div class="text-center text-xs text-slate-500">
+      <button type="button" id="btn-test-ring" class="underline text-[#0D254F] mr-3">Tes Suara Dering</button>
+      <a href="index.html" class="underline text-[#F06A14]">Kembali ke Menu</a>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/dispatch-db.js"></script>
+  <script>
+    let currentDriverId = localStorage.getItem('ges_drv_id') || 'drv-demo-1';
+    let lastRungOrderId = null, timerInterval = null, activeOffer = null;
+
+    document.getElementById('btn-test-ring').onclick = () => GES_DB.playOfferRing();
+    document.getElementById('drv-select').onchange = e => {
+      currentDriverId = e.target.value;
+      localStorage.setItem('ges_drv_id', currentDriverId);
+      lastRungOrderId = null;
+      GES_DB.readAll().then(render);
+    };
+    document.getElementById('btn-toggle-online').onclick = async () => {
+      const data = await GES_DB.readAll();
+      const d = data.drivers[currentDriverId];
+      if (!d) return;
+      await GES_DB.setDriverOnline(currentDriverId, !d.online);
+    };
+    document.getElementById('btn-accept').onclick = async () => {
+      if (!activeOffer) return;
+      try { await GES_DB.acceptOrder(activeOffer.id, currentDriverId); } catch (e) { alert(e.message); }
+    };
+    document.getElementById('btn-pass').onclick = async () => {
+      if (!activeOffer) return;
+      await GES_DB.passOrder(activeOffer.id, currentDriverId);
+    };
+
+    function render(data) {
+      const sel = document.getElementById('drv-select');
+      const drivers = Object.values(data.drivers || {});
+      sel.innerHTML = drivers.map(d => `<option value="${d.id}" class="text-[#0D254F]">${d.name}</option>`).join('');
+      if (!data.drivers[currentDriverId] && drivers[0]) currentDriverId = drivers[0].id;
+      sel.value = currentDriverId;
+
+      const d = data.drivers[currentDriverId];
+      if (!d) return;
+      const minBal = Number(data.settings.minDriverBalance || 20000);
+      document.getElementById('d-balance').textContent = GES_DB.fmtRp(d.balance);
+      document.getElementById('d-min-note').textContent = `Minimal saldo terima order: ${GES_DB.fmtRp(minBal)}${d.balance < minBal ? ' (SALDO KURANG!)' : ''}`;
+
+      const btnOn = document.getElementById('btn-toggle-online');
+      btnOn.textContent = d.online ? 'ONLINE' : 'OFFLINE';
+      btnOn.className = `px-5 py-3 rounded-full font-extrabold text-xs text-white shadow transition ${d.online ? 'bg-emerald-600' : 'bg-slate-400'}`;
+
+      const eligible = GES_DB.getEligibleDrivers(data, []);
+      const idx = eligible.findIndex(x => x.id === currentDriverId);
+      document.getElementById('d-queue-pos').textContent = d.online
+        ? (idx >= 0 ? `#${idx + 1} dari ${eligible.length} driver siap` : (d.busyOrderId ? 'Sedang membawa order' : 'Saldo belum cukup'))
+        : 'Offline (tidak masuk antrean)';
+
+      // Find incoming offer specifically for this driver
+      const offer = Object.values(data.orders || {}).find(o => o.status === 'offering' && o.offeredDriverId === currentDriverId);
+      activeOffer = offer || null;
+      const offerCard = document.getElementById('offer-card');
+      clearInterval(timerInterval);
+
+      if (offer) {
+        offerCard.classList.remove('hidden');
+        document.getElementById('offer-body').innerHTML = `
+          <p><strong>Pelanggan:</strong> ${offer.customerName} (${offer.customerPhone})</p>
+          <p><strong>Jemput:</strong> ${offer.pickup.label}</p>
+          <p><strong>Tujuan:</strong> ${offer.dropoff.label}</p>
+          <p><strong>Jarak:</strong> ${offer.km} km · <strong>Tarif:</strong> <span class="font-extrabold text-[#F06A14]">${GES_DB.fmtRp(offer.total)}</span> (Komisi: -${GES_DB.fmtRp(offer.commission)})</p>`;
+        if (lastRungOrderId !== offer.id) {
+          lastRungOrderId = offer.id;
+          GES_DB.playOfferRing();
+        }
+        const tick = () => {
+          const left = Math.max(0, Math.ceil((offer.offerExpiresAt - Date.now()) / 1000));
+          document.getElementById('offer-timer').textContent = left + ' dtk';
+          if (left <= 0) {
+            clearInterval(timerInterval);
+            GES_DB.passOrder(offer.id, currentDriverId);
+          }
+        };
+        tick();
+        timerInterval = setInterval(tick, 500);
+      } else {
+        offerCard.classList.add('hidden');
+      }
+
+      // Active accepted order
+      const actOrd = d.busyOrderId ? data.orders[d.busyOrderId] : null;
+      const actCard = document.getElementById('d-active-order');
+      if (actOrd) {
+        actCard.classList.remove('hidden');
+        const gmaps = `https://www.google.com/maps/dir/?api=1&origin=${actOrd.pickup.lat},${actOrd.pickup.lng}&destination=${actOrd.dropoff.lat},${actOrd.dropoff.lng}&travelmode=driving`;
+        actCard.innerHTML = `
+          <div class="flex items-center justify-between"><span class="text-xs font-extrabold text-emerald-700 uppercase">Order Aktif · ${actOrd.status}</span><strong class="text-[#0D254F]">${GES_DB.fmtRp(actOrd.total)}</strong></div>
+          <p class="text-xs text-slate-700"><strong>${actOrd.customerName}</strong> (${actOrd.customerPhone})<br><strong>J:</strong> ${actOrd.pickup.label}<br><strong>T:</strong> ${actOrd.dropoff.label}</p>
+          <div class="grid grid-cols-2 gap-2">
+            <a href="${gmaps}" target="_blank" rel="noopener" class="text-center py-2.5 rounded-full bg-slate-100 text-[#0D254F] text-xs font-bold">Navigasi Maps ↗</a>
+            ${actOrd.status==='accepted'
+              ? `<button id="d-btn-pick" class="py-2.5 rounded-full orange-grad text-white text-xs font-bold">Penumpang Naik</button>`
+              : `<button id="d-btn-done" class="py-2.5 rounded-full bg-emerald-600 text-white text-xs font-bold">Selesaikan Order</button>`}
+          </div>`;
+        const bp = document.getElementById('d-btn-pick'); if (bp) bp.onclick = () => GES_DB.updateOrderStatus(actOrd.id, 'picked_up');
+        const bd = document.getElementById('d-btn-done'); if (bd) bd.onclick = () => GES_DB.updateOrderStatus(actOrd.id, 'completed');
+      } else {
+        actCard.classList.add('hidden');
+      }
+    }
+
+    GES_DB.subscribe(render);
+  </script>
+</body>
+</html>

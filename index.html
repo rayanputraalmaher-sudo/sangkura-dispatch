@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Go Exspress Sangkura — Platform Dispatch</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 navy-grad">
+  <div class="max-w-lg w-full bg-white rounded-[28px] shadow-2xl p-6 sm:p-8 space-y-6 text-center">
+    <img src="assets/img/logo.png" alt="Go Exspress Sangkura" class="w-24 h-24 rounded-full mx-auto shadow-card ring-4 ring-orange-100" />
+    <div>
+      <h1 class="text-2xl font-extrabold text-[#0D254F]">Go Exspress Sangkura</h1>
+      <p class="text-sm text-slate-500 mt-1">Pilih portal aplikasi untuk memulai simulasi atau operasional</p>
+    </div>
+
+    <div class="space-y-3 text-left">
+      <a href="customer.html" class="block rounded-2xl border border-slate-200 hover:border-[#F06A14] hover:bg-orange-50/40 p-4 transition">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-extrabold text-[#0D254F]">1. Aplikasi Pelanggan</p>
+            <p class="text-xs text-slate-500 mt-0.5">Pesan jemputan, peta satelit, hitung tarif Rp 7.500/KM & pantau driver</p>
+          </div>
+          <span class="px-3 py-1 rounded-full orange-grad text-white text-xs font-bold shrink-0">Buka</span>
+        </div>
+      </a>
+
+      <a href="driver.html" class="block rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 p-4 transition">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-extrabold text-[#0D254F]">2. Aplikasi Driver</p>
+            <p class="text-xs text-slate-500 mt-0.5">Status Online FIFO, saldo dompet, dering order masuk, Terima / Lewati</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold shrink-0">Buka</span>
+        </div>
+      </a>
+
+      <a href="admin.html" class="block rounded-2xl border border-slate-200 hover:border-[#0D254F] hover:bg-slate-50 p-4 transition">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-extrabold text-[#0D254F]">3. Panel Operator / Admin</p>
+            <p class="text-xs text-slate-500 mt-0.5">Kelola driver, top-up saldo, tarif/KM, komisi & pantau antrean FIFO</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#0D254F] text-white text-xs font-bold shrink-0">Buka</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-left text-xs text-amber-900 leading-relaxed">
+      <strong>Tips Tes Cepat:</strong> Buka ketiga halaman di 3 tab browser berbeda sekarang juga untuk mencoba antrean otomatis! Untuk menghubungkan antar HP berbeda, isi <code class="font-mono bg-amber-100 px-1 rounded">firebaseConfig</code> di <code class="font-mono bg-amber-100 px-1 rounded">js/config.js</code> (panduan ada di <code class="font-mono bg-amber-100 px-1 rounded">README_DISPATCH.md</code>).
+    </div>
+  </div>
+</body>
+</html>

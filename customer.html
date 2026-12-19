@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pesan Antar — Go Exspress Sangkura</title>
+  <link rel="icon" type="image/png" href="assets/img/favicon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Firebase compat SDK (active only when USE_FIREBASE = true in js/config.js) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body class="pb-12">
+  <header class="navy-grad text-white px-4 pt-4 pb-10">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <img src="assets/img/logo-192.png" alt="Logo" class="w-10 h-10 rounded-full bg-white p-0.5" />
+        <div>
+          <h1 class="font-extrabold text-base leading-tight">Go Exspress Sangkura</h1>
+          <p class="text-[11px] text-white/75">Aplikasi Pelanggan · Pesan Driver</p>
+        </div>
+      </div>
+      <span id="mode-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/15 border border-white/25">Simulasi</span>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 -mt-6 space-y-4">
+    <!-- Active Order Status Tracker -->
+    <div id="active-order-card" class="hidden bg-white rounded-[24px] shadow-card p-5 space-y-3 border border-orange-200"></div>
+
+    <!-- Booking Form -->
+    <div id="booking-card" class="bg-white rounded-[24px] shadow-card p-4 sm:p-5 space-y-3.5">
+      <h2 class="text-sm font-extrabold text-[#0D254F]">Data & Lokasi Perjalanan</h2>
+      <div class="grid grid-cols-2 gap-2.5">
+        <input id="c-name" type="text" placeholder="Nama Anda" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-[#F06A14]" />
+        <input id="c-phone" type="tel" placeholder="No. HP / WA (08...)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-[#F06A14]" />
+      </div>
+
+      <!-- Pickup -->
+      <div data-crow="pickup" class="rounded-2xl border-2 border-emerald-600 bg-emerald-50/50 p-2.5 space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">J</span>
+          <input id="c-pickup-inp" type="text" placeholder="Titik Jemput (ketik / GPS / ketuk peta)" class="flex-1 bg-transparent text-xs font-semibold outline-none" />
+          <button type="button" id="c-pickup-clear" class="w-6 h-6 rounded-full bg-white border text-slate-400 text-xs">×</button>
+          <button type="button" id="c-pickup-search" class="px-2 py-1 rounded-full bg-[#0D254F] text-white text-[10px] font-bold">Cari</button>
+          <button type="button" id="c-pickup-gps" class="px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-[#0D254F]">GPS</button>
+        </div>
+        <div id="c-pickup-res" class="hidden bg-white rounded-xl border border-slate-200 divide-y max-h-40 overflow-y-auto text-xs"></div>
+      </div>
+
+      <!-- Dropoff -->
+      <div data-crow="dropoff" class="rounded-2xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-[#F06A14] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">T</span>
+          <input id="c-dropoff-inp" type="text" placeholder="Titik Tujuan (ketik / GPS / ketuk peta)" class="flex-1 bg-transparent text-xs font-semibold outline-none" />
+          <button type="button" id="c-dropoff-clear" class="w-6 h-6 rounded-full bg-white border text-slate-400 text-xs">×</button>
+          <button type="button" id="c-dropoff-search" class="px-2 py-1 rounded-full bg-[#0D254F] text-white text-[10px] font-bold">Cari</button>
+          <button type="button" id="c-dropoff-gps" class="px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-[#0D254F]">GPS</button>
+        </div>
+        <div id="c-dropoff-res" class="hidden bg-white rounded-xl border border-slate-200 divide-y max-h-40 overflow-y-auto text-xs"></div>
+      </div>
+
+      <div id="cmap" class="w-full h-56 rounded-2xl overflow-hidden border border-slate-200"></div>
+
+      <div class="grid grid-cols-2 gap-2 text-center text-xs">
+        <div class="bg-slate-50 rounded-xl p-2.5"><p class="text-[10px] text-slate-500">Jarak</p><p id="c-km" class="font-extrabold text-[#0D254F]">0 km</p></div>
+        <div class="bg-orange-50 rounded-xl p-2.5 border border-orange-200"><p class="text-[10px] text-orange-700">Estimasi Harga</p><p id="c-total" class="font-extrabold text-[#F06A14]">Rp 0</p></div>
+      </div>
+
+      <button type="button" id="btn-order-now" class="w-full py-3.5 rounded-full orange-grad text-white font-extrabold text-sm shadow-lg hover:opacity-95 transition">
+        Pesan Driver Sekarang
+      </button>
+    </div>
+
+    <div class="text-center text-xs text-slate-500">
+      Driver online siap jalan: <strong id="c-online-count" class="text-[#0D254F]">0</strong> · <a href="index.html" class="underline text-[#F06A14]">Kembali ke Menu</a>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/dispatch-db.js"></script>
+  <script>
+    const cState = { active: 'pickup', pickup: null, dropoff: null, km: 0, rate: 7500, myOrderId: localStorage.getItem('ges_cust_order') || null };
+    const map = L.map('cmap').setView([-6.11, 106.67], 12);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+    let markers = { pickup: null, dropoff: null }, routeLine = null;
+
+    function pin(lbl, bg) { return L.divIcon({ className: '', html: `<div class="pin-badge" style="background:${bg}">${lbl}</div>`, iconSize: [28,28], iconAnchor: [14,14] }); }
+    function setActive(k) {
+      cState.active = k;
+      document.querySelector('[data-crow="pickup"]').className = `rounded-2xl p-2.5 space-y-1.5 ${k==='pickup'?'border-2 border-emerald-600 bg-emerald-50/50':'border border-slate-200 bg-slate-50'}`;
+      document.querySelector('[data-crow="dropoff"]').className = `rounded-2xl p-2.5 space-y-1.5 ${k==='dropoff'?'border-2 border-[#F06A14] bg-orange-50/50':'border border-slate-200 bg-slate-50'}`;
+    }
+    async function setPt(k, lat, lng, label) {
+      cState[k] = { lat, lng, label };
+      document.getElementById(`c-${k}-inp`).value = label;
+      if (markers[k]) markers[k].setLatLng([lat, lng]);
+      else markers[k] = L.marker([lat, lng], { icon: pin(k==='pickup'?'J':'T', k==='pickup'?'#059669':'#F06A14'), draggable: true }).addTo(map);
+      if (k==='pickup' && !cState.dropoff) setActive('dropoff');
+      await calcRoute();
+    }
+    async function calcRoute() {
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (!cState.pickup || !cState.dropoff) { cState.km = 0; updFare(); return; }
+      map.fitBounds([[cState.pickup.lat, cState.pickup.lng], [cState.dropoff.lat, cState.dropoff.lng]], { padding: [35,35] });
+      try {
+        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${cState.pickup.lng},${cState.pickup.lat};${cState.dropoff.lng},${cState.dropoff.lat}?overview=full&geometries=geojson`);
+        const d = await res.json();
+        const r = d.routes[0];
+        cState.km = Math.round((r.distance / 1000) * 10) / 10;
+        routeLine = L.polyline(r.geometry.coordinates.map(c => [c[1], c[0]]), { color: '#F06A14', weight: 5 }).addTo(map);
+      } catch (e) {
+        const R = 6371, dLat = (cState.dropoff.lat-cState.pickup.lat)*Math.PI/180, dLng = (cState.dropoff.lng-cState.pickup.lng)*Math.PI/180;
+        const h = Math.sin(dLat/2)**2 + Math.cos(cState.pickup.lat*Math.PI/180)*Math.cos(cState.dropoff.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+        cState.km = Math.round(2*R*Math.asin(Math.sqrt(h))*1.25*10)/10;
+        routeLine = L.polyline([[cState.pickup.lat,cState.pickup.lng],[cState.dropoff.lat,cState.dropoff.lng]], { color: '#F06A14', weight: 4, dashArray: '6,6' }).addTo(map);
+      }
+      updFare();
+    }
+    function updFare() {
+      document.getElementById('c-km').textContent = cState.km + ' km';
+      document.getElementById('c-total').textContent = GES_DB.fmtRp(Math.round(cState.km * cState.rate));
+    }
+    async function searchPt(k) {
+      const q = document.getElementById(`c-${k}-inp`).value.trim();
+      const box = document.getElementById(`c-${k}-res`);
+      if (!q) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="p-2.5 text-slate-400">Mencari...</div>';
+      const [ph, nm] = await Promise.allSettled([
+        fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=-6.12&lon=106.68&limit=5`).then(r=>r.json()),
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&limit=5&q=${encodeURIComponent(q)}`).then(r=>r.json())
+      ]);
+      const items = [];
+      if (ph.status==='fulfilled' && ph.value && ph.value.features) {
+        ph.value.features.forEach(f => { const p=f.properties||{}, [lng,lat]=f.geometry.coordinates; items.push({ title: p.name||p.street||q, lat, lng }); });
+      }
+      if (nm.status==='fulfilled' && Array.isArray(nm.value)) {
+        nm.value.forEach(i => items.push({ title: i.display_name.split(',').slice(0,2).join(', '), lat: parseFloat(i.lat), lng: parseFloat(i.lon) }));
+      }
+      if (!items.length) { box.innerHTML = '<div class="p-2.5 text-slate-500">Tidak ditemukan — ketuk langsung di peta.</div>'; return; }
+      box.innerHTML = items.slice(0,6).map((it, idx) => `<button type="button" data-idx="${idx}" class="w-full text-left p-2.5 hover:bg-orange-50 font-semibold">${it.title}</button>`).join('');
+      box.querySelectorAll('button').forEach(b => b.onclick = () => { const it = items[b.dataset.idx]; setPt(k, it.lat, it.lng, it.title); map.setView([it.lat,it.lng], 15); box.classList.add('hidden'); });
+    }
+    map.on('click', e => setPt(cState.active, e.latlng.lat, e.latlng.lng, `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`));
+    ['pickup','dropoff'].forEach(k => {
+      document.querySelector(`[data-crow="${k}"]`).addEventListener('click', () => setActive(k));
+      document.getElementById(`c-${k}-search`).onclick = e => { e.stopPropagation(); searchPt(k); };
+      document.getElementById(`c-${k}-clear`).onclick = e => { e.stopPropagation(); cState[k]=null; document.getElementById(`c-${k}-inp`).value=''; if(markers[k]){map.removeLayer(markers[k]);markers[k]=null;} calcRoute(); };
+      document.getElementById(`c-${k}-gps`).onclick = e => {
+        e.stopPropagation();
+        if (!navigator.geolocation) return alert('GPS tidak didukung');
+        navigator.geolocation.getCurrentPosition(pos => { setPt(k, pos.coords.latitude, pos.coords.longitude, `GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`); map.setView([pos.coords.latitude,pos.coords.longitude],15); });
+      };
+    });
+
+    document.getElementById('btn-order-now').onclick = async () => {
+      const name = document.getElementById('c-name').value.trim();
+      const phone = document.getElementById('c-phone').value.trim();
+      if (!name || !phone) return alert('Isi Nama dan No. HP Anda');
+      if (!cState.pickup || !cState.dropoff) return alert('Pilih Titik Jemput dan Titik Tujuan');
+      const total = Math.round(cState.km * cState.rate);
+      const ord = await GES_DB.createOrder({ customerName: name, customerPhone: phone, pickup: cState.pickup, dropoff: cState.dropoff, km: cState.km, fareDist: total, total });
+      cState.myOrderId = ord.id;
+      localStorage.setItem('ges_cust_order', ord.id);
+    };
+
+    document.getElementById('mode-badge').textContent = GES_DB.isFirebaseReady() ? 'Firebase Live' : 'Simulasi Lokal';
+
+    GES_DB.subscribe(data => {
+      cState.rate = Number(data.settings.ratePerKm || 7500);
+      updFare();
+      document.getElementById('c-online-count').textContent = GES_DB.getEligibleDrivers(data, []).length;
+      const card = document.getElementById('active-order-card');
+      const ord = cState.myOrderId ? data.orders[cState.myOrderId] : null;
+      if (!ord || ord.status === 'cancelled' || ord.status === 'completed') {
+        card.classList.add('hidden');
+        if (ord && ord.status === 'completed') {
+          card.classList.remove('hidden');
+          card.innerHTML = `<div class="text-center space-y-2"><p class="text-emerald-600 font-extrabold text-base">Perjalanan Selesai!</p><p class="text-xs text-slate-600">Total: <strong>${GES_DB.fmtRp(ord.total)}</strong> · Driver: ${ord.assignedDriverName}</p><button onclick="localStorage.removeItem('ges_cust_order');location.reload()" class="px-4 py-2 rounded-full bg-[#0D254F] text-white text-xs font-bold">Pesan Lagi</button></div>`;
+        }
+        return;
+      }
+      card.classList.remove('hidden');
+      const stLabel = {
+        offering: 'Sedang menawarkan order ke driver prioritas...',
+        no_driver: 'Belum ada driver online dengan saldo cukup.',
+        accepted: 'Driver menerima pesanan & siap menjemput!',
+        picked_up: 'Anda sedang dalam perjalanan menuju tujuan.'
+      }[ord.status] || ord.status;
+      card.innerHTML = `
+        <div class="flex items-center justify-between"><span class="text-xs font-extrabold uppercase text-[#F06A14]">${ord.status.replace('_',' ')}</span><span class="font-extrabold text-[#0D254F]">${GES_DB.fmtRp(ord.total)}</span></div>
+        <p class="text-sm font-bold text-[#0D254F]">${stLabel}</p>
+        <p class="text-xs text-slate-500"><strong>J:</strong> ${ord.pickup.label}<br><strong>T:</strong> ${ord.dropoff.label}</p>
+        ${ord.assignedDriverName ? `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs"><p class="font-extrabold text-emerald-800">${ord.assignedDriverName} (${ord.assignedDriverVehicle})</p><p class="text-emerald-700">HP/WA: ${ord.assignedDriverPhone}</p></div>` : ''}
+        <div class="flex gap-2">
+          ${ord.status==='no_driver' ? `<button id="btn-retry" class="flex-1 py-2 rounded-full orange-grad text-white text-xs font-bold">Cari Ulang Driver</button>` : ''}
+          <button id="btn-cancel" class="flex-1 py-2 rounded-full border border-red-200 text-red-600 text-xs font-bold">Batalkan</button>
+        </div>`;
+      const rt = document.getElementById('btn-retry'); if (rt) rt.onclick = () => GES_DB.redispatchPending(ord.id);
+      const cn = document.getElementById('btn-cancel'); if (cn) cn.onclick = () => { GES_DB.updateOrderStatus(ord.id, 'cancelled'); localStorage.removeItem('ges_cust_order'); cState.myOrderId=null; };
+    });
+  </script>
+</body>
+</html>
